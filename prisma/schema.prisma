@@ -16,6 +16,7 @@ model User {
   firstName     String
   lastName      String
   studentNumber String?
+  passwordHash  String
   systemRole    SystemRole @default(USER)
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
@@ -27,6 +28,7 @@ model User {
   createdEvents    Event[]
   representedClubs Club[]     @relation("ClubRepresentative")
   follows          Follow[]
+  refreshTokens    RefreshToken[]
 
   @@unique([universityId, studentNumber])
   @@index([departmentId])
@@ -35,6 +37,19 @@ model User {
 enum SystemRole {
   USER
   ADMIN
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model University {
@@ -221,4 +236,19 @@ model Attendance {
 enum AttendanceStatus {
   ATTENDED
   NOT_ATTENDED
+}
+
+// Append-only record of significant actions. Kept even after the entity is deleted,
+// so `payload` holds a snapshot of the entity at the time of the action.
+model AuditLog {
+  id         String   @id @default(uuid())
+  actorId    String?
+  action     String
+  entityType String
+  entityId   String
+  payload    Json?
+  createdAt  DateTime @default(now())
+
+  @@index([entityType, entityId])
+  @@index([actorId])
 }

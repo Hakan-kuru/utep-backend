@@ -22,9 +22,11 @@ model User {
 
   university      University    @relation(fields: [universityId], references: [id])
   department      Department    @relation(fields: [departmentId], references: [id])
-  clubMemberships ClubMember[]
-  applications    Application[]
-  createdEvents   Event[]
+  clubMemberships  ClubMember[]
+  applications     Application[]
+  createdEvents    Event[]
+  representedClubs Club[]     @relation("ClubRepresentative")
+  follows          Follow[]
 
   @@unique([universityId, studentNumber])
   @@index([departmentId])
@@ -68,18 +70,42 @@ model Department {
 }
 
 model Club {
-  id           String   @id @default(uuid())
-  universityId String
-  name         String
-  description  String?
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
+  id               String     @id @default(uuid())
+  universityId     String
+  representativeId String
+  name             String
+  description      String?
+  status           ClubStatus @default(PENDING)
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
 
-  university University   @relation(fields: [universityId], references: [id])
-  members    ClubMember[]
-  events     Event[]
+  university     University   @relation(fields: [universityId], references: [id])
+  representative User         @relation("ClubRepresentative", fields: [representativeId], references: [id])
+  members        ClubMember[]
+  events         Event[]
+  follows        Follow[]
 
   @@index([universityId])
+}
+
+enum ClubStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  SUSPENDED
+}
+
+model Follow {
+  id        String   @id @default(uuid())
+  userId    String
+  clubId    String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  club Club @relation(fields: [clubId], references: [id])
+
+  @@unique([userId, clubId])
+  @@index([clubId])
 }
 
 model ClubMember {

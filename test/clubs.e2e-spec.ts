@@ -5,7 +5,7 @@ import { App } from 'supertest/types';
 import { AppModule } from '../src/app.module';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { ClubStatus, SystemRole } from '../generated/prisma/client';
-import { cleanup, createUser, loginAs, Seed, seedUniversity, TestUser } from './helpers';
+import { cleanup, createUser, loginAs, Seed, seedClub, seedUniversity, TestUser } from './helpers';
 
 describe('Clubs (e2e)', () => {
   let app: INestApplication<App>;
@@ -210,5 +210,23 @@ describe('Clubs (e2e)', () => {
       .post(`/admin/clubs/${pending.body.id}/approve`)
       .set('Authorization', `Bearer ${adminToken}`)
       .expect(409);
+  });
+
+  it('lists approved clubs the user manages, with their role', async () => {
+    const managedId = await seedClub(prisma, seed, `${tag}-managed`, other.id);
+
+    const res = await request(http())
+      .get('/me/managed-clubs')
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(200);
+    const entry = res.body.find((c: { id: string }) => c.id === managedId);
+    expect(entry).toBeDefined();
+    expect(entry.role).toBe('PRESIDENT');
+
+    const applicantRes = await request(http())
+      .get('/me/managed-clubs')
+      .set('Authorization', `Bearer ${applicantToken}`)
+      .expect(200);
+    expect(applicantRes.body.find((c: { id: string }) => c.id === managedId)).toBeUndefined();
   });
 });

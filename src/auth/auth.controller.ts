@@ -6,10 +6,13 @@ import {
   Post,
 } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
+import { Throttle } from '@nestjs/throttler';
 import { ApiZodBody, ApiZodQuery } from '../common/swagger';
 import { AuthService } from './auth.service';
 import { LoginDto, RefreshDto, RegisterDto } from './auth.schemas';
 
+// Credential-facing endpoints: at most 20 attempts per minute per client.
+@Throttle({ default: { limit: 20, ttl: 60_000 } })
 @ApiTags('auth')
 @Controller('auth')
 export class AuthController {

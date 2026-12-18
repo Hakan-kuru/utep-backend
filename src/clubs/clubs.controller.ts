@@ -46,6 +46,13 @@ export class ClubsController {
     return this.clubs.findOne(clubId, user);
   }
 
+  @Get('me/managed-clubs')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  managedClubs(@CurrentUser() user: AuthUser) {
+    return this.clubs.managedClubs(user.id);
+  }
+
   @Get('me/follows')
   @ApiBearerAuth()
   @UseGuards(JwtAuthGuard)

@@ -12,7 +12,7 @@ import {
 } from '../../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/decorators/current-user.decorator';
-import { ClubAccessService } from './club-access.service';
+import { ClubAccessService, MANAGER_ROLES } from './club-access.service';
 import { AddMemberDto, CreateClubDto } from './clubs.schemas';
 
 const clubSelect = {
@@ -129,6 +129,21 @@ export class ClubsService {
       select: { club: { select: publicClubSelect } },
     });
     return follows.map((f) => f.club);
+  }
+
+  // Approved clubs where the user currently holds a manager role, with that role.
+  async managedClubs(userId: string) {
+    const memberships = await this.prisma.clubMember.findMany({
+      where: {
+        userId,
+        leftAt: null,
+        role: { in: MANAGER_ROLES },
+        club: { status: ClubStatus.APPROVED },
+      },
+      orderBy: { joinedAt: 'asc' },
+      select: { role: true, club: { select: publicClubSelect } },
+    });
+    return memberships.map((m) => ({ ...m.club, role: m.role }));
   }
 
   async addMember(actorId: string, clubId: string, dto: AddMemberDto) {

@@ -104,6 +104,18 @@ export class ApplicationsService {
     });
   }
 
+  // Every application the student has made, including withdrawn and rejected ones.
+  listMine(userId: string) {
+    return this.prisma.application.findMany({
+      where: { userId },
+      orderBy: { appliedAt: 'desc' },
+      select: {
+        ...applicationSelect,
+        event: { select: { id: true, name: true, startAt: true, endAt: true, status: true } },
+      },
+    });
+  }
+
   async getMine(userId: string, eventId: string) {
     const application = await this.prisma.application.findFirst({
       where: { eventId, userId },

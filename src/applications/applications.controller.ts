@@ -34,6 +34,11 @@ export class ApplicationsController {
     return this.applications.apply(user.id, eventId);
   }
 
+  @Get('me/applications')
+  listMyApplications(@CurrentUser() user: AuthUser) {
+    return this.applications.listMine(user.id);
+  }
+
   @Get('events/:eventId/application')
   getMine(
     @CurrentUser() user: AuthUser,

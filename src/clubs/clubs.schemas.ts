@@ -13,5 +13,11 @@ const addMemberSchema = z.object({
   role: z.enum(['VICE_PRESIDENT', 'MANAGER']),
 });
 
+const updateClubSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  description: z.string().trim().max(2000).nullable().optional(),
+});
+
 export class CreateClubDto extends createZodDto(createClubSchema) {}
+export class UpdateClubDto extends createZodDto(updateClubSchema) {}
 export class AddMemberDto extends createZodDto(addMemberSchema) {}

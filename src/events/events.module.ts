@@ -10,5 +10,6 @@ import { EventsService } from './events.service';
   imports: [ClubsModule, ApplicationsModule, AttendanceModule],
   controllers: [EventsController],
   providers: [EventsService, EventLifecycleService],
+  exports: [EventsService],
 })
 export class EventsModule {}

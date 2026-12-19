@@ -13,7 +13,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import type { AuthUser } from '../auth/decorators/current-user.decorator';
 import { ClubAccessService, MANAGER_ROLES } from './club-access.service';
-import { AddMemberDto, CreateClubDto } from './clubs.schemas';
+import { AddMemberDto, CreateClubDto, UpdateClubDto } from './clubs.schemas';
 
 const clubSelect = {
   id: true,
@@ -160,6 +160,32 @@ export class ClubsService {
       throw new ForbiddenException('Only the president can assign vice presidents');
     }
 
+    return this.setMembership(clubId, dto);
+  }
+
+  // Global admin: assigns VICE_PRESIDENT or MANAGER. The presidency only changes
+  // through the transfer flow.
+  adminSetMember(clubId: string, dto: AddMemberDto) {
+    return this.setMembership(clubId, dto);
+  }
+
+  async updateInfo(actorId: string, clubId: string, dto: UpdateClubDto) {
+    const role = await this.access.getActiveRole(actorId, clubId);
+    if (role !== ClubMemberRole.PRESIDENT && role !== ClubMemberRole.VICE_PRESIDENT) {
+      throw new ForbiddenException('Only the president or vice president can edit the club');
+    }
+    await this.assertApproved(clubId);
+    return this.prisma.club.update({
+      where: { id: clubId },
+      data: {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+      },
+      select: publicClubSelect,
+    });
+  }
+
+  private async setMembership(clubId: string, dto: AddMemberDto) {
     const club = await this.assertApproved(clubId);
     const target = await this.prisma.user.findUnique({
       where: { id: dto.userId },
@@ -185,6 +211,10 @@ export class ClubsService {
     });
   }
 
+  adminRemoveMember(clubId: string, targetUserId: string) {
+    return this.closeMembership(clubId, targetUserId);
+  }
+
   async removeMember(actorId: string, clubId: string, targetUserId: string): Promise<void> {
     const actorRole = await this.access.getActiveRole(actorId, clubId);
     if (
@@ -207,8 +237,35 @@ export class ClubsService {
       throw new ForbiddenException('Only the president can remove vice presidents');
     }
 
+    await this.closeMembership(clubId, targetUserId);
+  }
+
+  private async closeMembership(clubId: string, targetUserId: string): Promise<void> {
+    const targetRole = await this.access.getActiveRole(targetUserId, clubId);
+    if (!targetRole) {
+      throw new NotFoundException('Active membership not found');
+    }
+    if (targetRole === ClubMemberRole.PRESIDENT) {
+      throw new BadRequestException('The club president cannot be removed');
+    }
     await this.prisma.clubMember.updateMany({
       where: { userId: targetUserId, clubId, leftAt: null },
+      data: { leftAt: new Date() },
+    });
+  }
+
+  // The user ends their own membership. The president cannot leave until the
+  // presidency has been transferred (see the presidency transfer flow).
+  async leave(userId: string, clubId: string): Promise<void> {
+    const role = await this.access.getActiveRole(userId, clubId);
+    if (!role) {
+      throw new NotFoundException('Active membership not found');
+    }
+    if (role === ClubMemberRole.PRESIDENT) {
+      throw new ConflictException('The president must transfer the presidency before leaving');
+    }
+    await this.prisma.clubMember.updateMany({
+      where: { userId, clubId, leftAt: null },
       data: { leftAt: new Date() },
     });
   }

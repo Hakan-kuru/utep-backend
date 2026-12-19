@@ -29,6 +29,9 @@ model User {
   representedClubs Club[]     @relation("ClubRepresentative")
   follows          Follow[]
   refreshTokens    RefreshToken[]
+  presidencyRequests   PresidencyTransfer[] @relation("PresidencyRequester")
+  presidencyCandidacies PresidencyTransfer[] @relation("PresidencyCandidate")
+  presidencyDecisions  PresidencyTransfer[] @relation("PresidencyDecider")
 
   @@unique([universityId, studentNumber])
   @@index([departmentId])
@@ -97,6 +100,7 @@ model Club {
   university     University   @relation(fields: [universityId], references: [id])
   representative User         @relation("ClubRepresentative", fields: [representativeId], references: [id])
   members        ClubMember[]
+  presidencyTransfers PresidencyTransfer[]
   events         Event[]
   follows        Follow[]
 
@@ -251,4 +255,33 @@ model AuditLog {
 
   @@index([entityType, entityId])
   @@index([actorId])
+}
+
+// Presidency transfer request. Only one PENDING request per club at a time.
+// The old president's ClubMember record is closed and the new role is recorded
+// as a new record, so the history stays intact.
+model PresidencyTransfer {
+  id            String                   @id @default(uuid())
+  clubId        String
+  requestedById String
+  candidateId   String
+  status        PresidencyTransferStatus @default(PENDING)
+  createdAt     DateTime                 @default(now())
+  decidedAt     DateTime?
+  decidedById   String?
+
+  club      Club  @relation(fields: [clubId], references: [id])
+  requestedBy User  @relation("PresidencyRequester", fields: [requestedById], references: [id])
+  candidate   User  @relation("PresidencyCandidate", fields: [candidateId], references: [id])
+  decidedBy   User? @relation("PresidencyDecider", fields: [decidedById], references: [id])
+
+  @@unique([clubId], where: { status: "PENDING" })
+  @@index([status])
+}
+
+enum PresidencyTransferStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
 }

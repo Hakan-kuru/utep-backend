@@ -106,6 +106,8 @@ export async function cleanup(prisma: PrismaService, tag: string): Promise<void>
   });
   await prisma.event.deleteMany({ where: { club: inClubFilter(tag) } });
   await prisma.follow.deleteMany({ where: inClubUniversity });
+  // Transfer requests reference both the club and users, so they go first.
+  await prisma.presidencyTransfer.deleteMany({ where: { club: inClubFilter(tag) } });
   await prisma.clubMember.deleteMany({ where: inClubUniversity });
   await prisma.club.deleteMany({ where: inUniversity });
   await prisma.user.deleteMany({ where: inUniversity });

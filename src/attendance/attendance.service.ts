@@ -82,6 +82,24 @@ export class AttendanceService {
     });
   }
 
+  // The student's own attendance records, newest event first.
+  listMine(userId: string) {
+    return this.prisma.attendance.findMany({
+      where: { application: { userId } },
+      orderBy: { application: { event: { startAt: 'desc' } } },
+      select: {
+        id: true,
+        status: true,
+        application: {
+          select: {
+            id: true,
+            event: { select: { id: true, name: true, startAt: true, endAt: true } },
+          },
+        },
+      },
+    });
+  }
+
   // Manager corrections. NULL → NOT_ATTENDED is reserved for the system.
   async update(actorId: string, attendanceId: string, status: 'ATTENDED' | 'NOT_ATTENDED') {
     const attendance = await this.prisma.attendance.findUnique({

@@ -3,6 +3,7 @@ import {
   Controller,
   Delete,
   Get,
+  Patch,
   HttpCode,
   HttpStatus,
   Param,
@@ -17,7 +18,7 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator';
 import type { AuthUser } from '../auth/decorators/current-user.decorator';
 import { OptionalJwtGuard } from '../common/optional-jwt.guard';
 import { ClubsService } from './clubs.service';
-import { AddMemberDto, CreateClubDto } from './clubs.schemas';
+import { AddMemberDto, CreateClubDto, UpdateClubDto } from './clubs.schemas';
 
 @ApiTags('clubs')
 @Controller()
@@ -44,6 +45,18 @@ export class ClubsController {
     @CurrentUser() user: AuthUser | null,
   ) {
     return this.clubs.findOne(clubId, user);
+  }
+
+  @Patch('clubs/:clubId')
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  @ApiZodBody(UpdateClubDto)
+  updateInfo(
+    @CurrentUser() user: AuthUser,
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body() body: UpdateClubDto,
+  ) {
+    return this.clubs.updateInfo(user.id, clubId, body);
   }
 
   @Get('me/managed-clubs')
@@ -92,6 +105,17 @@ export class ClubsController {
     @Body() body: AddMemberDto,
   ) {
     return this.clubs.addMember(user.id, clubId, body);
+  }
+
+  @Delete('clubs/:clubId/membership')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiBearerAuth()
+  @UseGuards(JwtAuthGuard)
+  leave(
+    @CurrentUser() user: AuthUser,
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+  ) {
+    return this.clubs.leave(user.id, clubId);
   }
 
   @Delete('clubs/:clubId/members/:userId')

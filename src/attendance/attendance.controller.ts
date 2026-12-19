@@ -23,6 +23,11 @@ import { ScanDto, UpdateAttendanceDto } from './attendance.schemas';
 export class AttendanceController {
   constructor(private readonly attendance: AttendanceService) {}
 
+  @Get('me/attendance')
+  listMyAttendance(@CurrentUser() user: AuthUser) {
+    return this.attendance.listMine(user.id);
+  }
+
   @Get('events/:eventId/attendance')
   list(
     @CurrentUser() user: AuthUser,

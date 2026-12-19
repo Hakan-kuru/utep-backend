@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -16,6 +17,12 @@ import { SystemRole } from '../../generated/prisma/client';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { CurrentUser } from '../auth/decorators/current-user.decorator';
+import type { AuthUser } from '../auth/decorators/current-user.decorator';
+import { PresidencyService } from '../clubs/presidency.service';
+import { ClubsService } from '../clubs/clubs.service';
+import { AddMemberDto } from '../clubs/clubs.schemas';
+import { EventsService } from '../events/events.service';
 import { AdminService } from './admin.service';
 import {
   CreateDepartmentDto,
@@ -30,7 +37,12 @@ import {
 @Roles(SystemRole.ADMIN)
 @Controller('admin')
 export class AdminController {
-  constructor(private readonly admin: AdminService) {}
+  constructor(
+    private readonly admin: AdminService,
+    private readonly presidency: PresidencyService,
+    private readonly clubs: ClubsService,
+    private readonly events: EventsService,
+  ) {}
 
   @Post('universities')
   @ApiZodBody(CreateUniversityDto)
@@ -76,5 +88,56 @@ export class AdminController {
   @HttpCode(HttpStatus.OK)
   suspendClub(@Param('clubId', ParseUUIDPipe) clubId: string) {
     return this.admin.suspendClub(clubId);
+  }
+
+  @Get('presidency-transfers')
+  pendingPresidencyTransfers() {
+    return this.presidency.listPending();
+  }
+
+  @Post('presidency-transfers/:transferId/approve')
+  @HttpCode(HttpStatus.OK)
+  approvePresidencyTransfer(
+    @CurrentUser() user: AuthUser,
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+  ) {
+    return this.presidency.approve(user.id, transferId);
+  }
+
+  @Post('presidency-transfers/:transferId/reject')
+  @HttpCode(HttpStatus.OK)
+  rejectPresidencyTransfer(
+    @CurrentUser() user: AuthUser,
+    @Param('transferId', ParseUUIDPipe) transferId: string,
+  ) {
+    return this.presidency.reject(user.id, transferId);
+  }
+
+  @Post('events/:eventId/cancel')
+  @HttpCode(HttpStatus.OK)
+  cancelEvent(
+    @CurrentUser() user: AuthUser,
+    @Param('eventId', ParseUUIDPipe) eventId: string,
+  ) {
+    return this.events.adminCancel(user.id, eventId);
+  }
+
+  @Post('clubs/:clubId/members')
+  @HttpCode(HttpStatus.CREATED)
+  @ApiZodBody(AddMemberDto)
+  setClubMember(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Body() body: AddMemberDto,
+  ) {
+    return this.clubs.adminSetMember(clubId, body);
+  }
+
+  @Delete('clubs/:clubId/members/:userId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  removeClubMember(
+    @Param('clubId', ParseUUIDPipe) clubId: string,
+    @Param('userId', ParseUUIDPipe) userId: string,
+  ) {
+    return this.clubs.adminRemoveMember(clubId, userId);
   }
 }

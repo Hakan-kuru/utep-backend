@@ -212,6 +212,31 @@ describe('Clubs (e2e)', () => {
       .expect(409);
   });
 
+  it('lets a member leave a club, but not the president', async () => {
+    const leaveClubId = await seedClub(prisma, seed, `${tag}-leave`, other.id);
+    await request(http())
+      .post(`/clubs/${leaveClubId}/members`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .send({ userId: newcomer.id, role: 'MANAGER' })
+      .expect(201);
+
+    await request(http())
+      .delete(`/clubs/${leaveClubId}/membership`)
+      .set('Authorization', `Bearer ${newcomerToken}`)
+      .expect(204);
+
+    const mine = await request(http())
+      .get('/me/managed-clubs')
+      .set('Authorization', `Bearer ${newcomerToken}`)
+      .expect(200);
+    expect(mine.body.find((c: { id: string }) => c.id === leaveClubId)).toBeUndefined();
+
+    await request(http())
+      .delete(`/clubs/${leaveClubId}/membership`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(409);
+  });
+
   it('lists approved clubs the user manages, with their role', async () => {
     const managedId = await seedClub(prisma, seed, `${tag}-managed`, other.id);
 

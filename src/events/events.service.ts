@@ -260,7 +260,23 @@ export class EventsService {
 
   async cancel(userId: string, eventId: string) {
     await this.findEventForManager(userId, eventId);
+    return this.cancelEvent(eventId);
+  }
 
+  // Global admin intervention. Recorded in AuditLog with the admin as actor.
+  async adminCancel(adminId: string, eventId: string) {
+    const exists = await this.prisma.event.findUnique({ where: { id: eventId }, select: { id: true } });
+    if (!exists) {
+      throw new NotFoundException('Event not found');
+    }
+    const cancelled = await this.cancelEvent(eventId);
+    await this.prisma.auditLog.create({
+      data: { actorId: adminId, action: 'EVENT_CANCELLED_BY_ADMIN', entityType: 'Event', entityId: eventId },
+    });
+    return cancelled;
+  }
+
+  private cancelEvent(eventId: string) {
     return this.prisma.$transaction(async (tx) => {
       await this.capacity.lockEvent(tx, eventId);
       const event = await tx.event.findUniqueOrThrow({

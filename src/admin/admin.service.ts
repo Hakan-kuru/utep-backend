@@ -77,6 +77,7 @@ export class AdminService {
         universityId: true,
         representativeId: true,
         createdAt: true,
+        representative: { select: { id: true, firstName: true, lastName: true } },
       },
     });
   }

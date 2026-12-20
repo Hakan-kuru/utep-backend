@@ -130,6 +130,14 @@ export class PresidencyService {
     return this.prisma.presidencyTransfer.findMany({
       where: { status: PresidencyTransferStatus.PENDING },
       orderBy: { createdAt: 'asc' },
+      select: {
+        id: true,
+        status: true,
+        createdAt: true,
+        club: { select: { id: true, name: true } },
+        requestedBy: { select: { id: true, firstName: true, lastName: true } },
+        candidate: { select: { id: true, firstName: true, lastName: true } },
+      },
     });
   }
 

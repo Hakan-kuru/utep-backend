@@ -254,4 +254,32 @@ describe('Clubs (e2e)', () => {
       .expect(200);
     expect(applicantRes.body.find((c: { id: string }) => c.id === managedId)).toBeUndefined();
   });
+
+  it("returns the viewer's role on club detail and representative names on the admin list", async () => {
+    const detailId = await seedClub(prisma, seed, `${tag}-detail`, other.id);
+
+    const president = await request(http())
+      .get(`/clubs/${detailId}`)
+      .set('Authorization', `Bearer ${otherToken}`)
+      .expect(200);
+    expect(president.body.myRole).toBe('PRESIDENT');
+
+    // The admin is not a member of this club.
+    const outsider = await request(http())
+      .get(`/clubs/${detailId}`)
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    expect(outsider.body.myRole).toBeNull();
+
+    const anonymous = await request(http()).get(`/clubs/${detailId}`).expect(200);
+    expect(anonymous.body.myRole).toBeNull();
+
+    const adminList = await request(http())
+      .get('/admin/clubs')
+      .set('Authorization', `Bearer ${adminToken}`)
+      .expect(200);
+    const row = adminList.body.find((c: { id: string }) => c.id === detailId);
+    // createUser stores the key ("other") as first name and "Test" as last name.
+    expect(row.representative).toEqual({ id: other.id, firstName: 'other', lastName: 'Test' });
+  });
 });

@@ -86,6 +86,8 @@ export class ClubsService {
   }
 
   // Non-approved clubs are visible only to their representative and to admins.
+  // `myRole` is the viewer's active membership role, or null when the viewer is
+  // anonymous or not a member.
   async findOne(clubId: string, viewer: AuthUser | null) {
     const club = await this.prisma.club.findUnique({
       where: { id: clubId },
@@ -94,16 +96,16 @@ export class ClubsService {
     if (!club) {
       throw new NotFoundException('Club not found');
     }
-    if (club.status === ClubStatus.APPROVED) {
-      return club;
+    if (club.status !== ClubStatus.APPROVED) {
+      const canSee =
+        viewer !== null &&
+        (viewer.systemRole === SystemRole.ADMIN || viewer.id === club.representativeId);
+      if (!canSee) {
+        throw new NotFoundException('Club not found');
+      }
     }
-    const canSee =
-      viewer !== null &&
-      (viewer.systemRole === SystemRole.ADMIN || viewer.id === club.representativeId);
-    if (!canSee) {
-      throw new NotFoundException('Club not found');
-    }
-    return club;
+    const myRole = viewer ? await this.access.getActiveRole(viewer.id, clubId) : null;
+    return { ...club, myRole };
   }
 
   async follow(userId: string, clubId: string): Promise<void> {
